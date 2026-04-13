@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sắp xếp câu HSK 2 - Bài 14</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&display=swap');
+        :root { --primary: #e63946; --secondary: #1d3557; --bg: #f1faee; --pinyin-red: #ff0000; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+        .game-container { background: white; width: 95%; max-width: 800px; padding: 30px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); text-align: center; }
+        .screen { display: none; }
+        .active { display: block; animation: fadeIn 0.5s; }
+        h1 { color: var(--secondary); margin-bottom: 10px; }
+        p.description { color: #666; margin-bottom: 25px; }
+        input[type="text"] { padding: 15px; width: 70%; border: 2px solid #ddd; border-radius: 10px; font-size: 18px; margin-bottom: 20px; outline: none; }
+        button { background: var(--primary); color: white; border: none; padding: 15px 40px; border-radius: 10px; font-size: 20px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        button:hover { background: #c12e3a; }
+        
+        .chinese-text { font-family: "Ma Shan Zheng", "STKaiti", "Kaiti", serif; font-size: 32px; line-height: 1.2; }
+        .pinyin { 
+            font-size: 18px; color: var(--pinyin-red); margin-bottom: 2px; 
+            font-family: Arial, sans-serif !important; display: block; 
+            font-weight: 900; opacity: 0; transition: opacity 0.5s; 
+        }
+        .show-pinyin .pinyin { opacity: 1; }
+
+        .header-info { display: flex; justify-content: space-between; margin-bottom: 10px; font-weight: bold; }
+        .timer-wrapper { position: relative; width: 100%; height: 28px; background: #eee; border-radius: 14px; margin-bottom: 25px; overflow: hidden; }
+        #progress { width: 100%; height: 100%; background: var(--primary); transition: linear 1s; }
+        #timer-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #000; font-weight: bold; font-size: 16px; z-index: 2; }
+
+        .drop-zone { min-height: 130px; border: 3px dashed #a8dadc; border-radius: 15px; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 20px; margin-bottom: 25px; background: #f8f9fa; }
+        .word-bank { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+        .word-box { display: flex; flex-direction: column; align-items: center; padding: 10px 15px; background: white; border: 2px solid var(--secondary); border-radius: 12px; cursor: pointer; transition: 0.2s; user-select: none; }
+        .word-box.correct-style { border-color: var(--primary); transform: scale(1.05); }
+        .word-box.correct-style .pinyin { opacity: 1; }
+        
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+    </style>
+</head>
+<body>
+    <div class="game-container" id="mainContainer">
+        <div id="start-screen" class="screen active">
+            <h1>Sắp xếp câu (HSK 2 - BÀI 14)</h1>
+            <p class="description">Hoàn thành câu trong 30 giây. Pinyin sẽ xuất hiện trợ giúp sau 15 giây.</p>
+            <input type="text" id="player-name" placeholder="Nhập tên học viên...">
+            <br><button onclick="startGame()">Bắt đầu bài tập</button>
+        </div>
+        
+        <div id="game-screen" class="screen">
+            <div class="header-info">
+                <span>👤 <span id="display-name"></span></span>
+                <span>🏆 Điểm: <span id="score">0</span></span>
+            </div>
+            <div class="timer-wrapper">
+                <div id="progress"></div>
+                <div id="timer-text">30s</div>
+            </div>
+            <div id="question-count" style="margin-bottom: 10px; font-style: italic; color: #555;"></div>
+            <div class="drop-zone" id="dropZone"></div>
+            <div class="word-bank" id="wordBank"></div>
+            <div id="msg" style="margin-top: 20px; font-weight: bold; font-size: 22px; min-height: 26px;"></div>
+        </div>
+
+        <div id="end-screen" class="screen">
+            <h1>Hoàn thành!</h1>
+            <h2 id="final-score-text" style="font-size: 40px; color: var(--primary);"></h2>
+            <button onclick="location.reload()">Làm lại bài tập</button>
+        </div>
+    </div>
+
+    <audio id="snd-click" preload="auto"><source src="https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3" type="audio/mpeg"></audio>
+    <audio id="snd-win" preload="auto"><source src="https://assets.mixkit.co/active_storage/sfx/1435/1435-preview.mp3" type="audio/mpeg"></audio>
+    <audio id="snd-final" preload="auto"><source src="https://assets.mixkit.co/active_storage/sfx/2013/2013-preview.mp3" type="audio/mpeg"></audio>
+
+    <script>
+        const questions = [
+            { correct: [{hz: "我", py: "wǒ"}, {hz: "没", py: "méi"}, {hz: "听", py: "tīng"}, {hz: "过", py: "guò"}, {hz: "那个", py: "nàge"}, {hz: "歌", py: "gē"}, {hz: "。", py: "."}] },
+            { correct: [{hz: "你", py: "nǐ"}, {hz: "去", py: "qù"}, {hz: "过", py: "guò"}, {hz: "中国", py: "Zhōngguó"}, {hz: "几次", py: "jǐ cì"}, {hz: "？", py: "?"}] },
+            { correct: [
+                {hz: "虽然", py: "suīrán"}, {hz: "汉语", py: "Hànyǔ"}, {hz: "很", py: "hěn"}, {hz: "难", py: "nán"}, {hz: "，", py: ","}, 
+                {hz: "但是", py: "dànshì"}, {hz: "我", py: "wǒ"}, {hz: "觉得", py: "juéde"}, {hz: "很有意思", py: "hěn yǒuyìsi"}, {hz: "。", py: "."}
+            ] },
+            { correct: [{hz: "那个", py: "nàge"}, {hz: "电影", py: "diànyǐng"}, {hz: "我", py: "wǒ"}, {hz: "只", py: "zhǐ"}, {hz: "看过", py: "kànguò"}, {hz: "一次", py: "yī cì"}, {hz: "。", py: "."}] },
+            // Câu 5 đã cập nhật: Mẫu: 虽然天气很冷，但是我也要出去跑步。
+            { correct: [
+                {hz: "虽然", py: "suīrán"}, {hz: "天气", py: "tiānqì"}, {hz: "很", py: "hěn"}, {hz: "冷", py: "lěng"}, {hz: "，", py: ","}, 
+                {hz: "但是", py: "dànshì"}, {hz: "我", py: "wǒ"}, {hz: "也", py: "yě"}, {hz: "要", py: "yào"}, {hz: "出去", py: "chūqù"}, {hz: "跑步", py: "pǎobù"}, {hz: "。", py: "."}
+            ] }
+        ];
+
+        let currentQ = 0, score = 0, currentIndex = 0, timeLeft = 30, timer;
+        const DEFAULT_TIME = 30; 
+        const SHOW_PY_TIME = 15; 
+
+        function playSnd(id) {
+            const audio = document.getElementById(id);
+            if (audio) { audio.pause(); audio.currentTime = 0; audio.play().catch(() => {}); }
+        }
+
+        function startGame() {
+            const name = document.getElementById('player-name').value.trim();
+            if (name === "") { alert("Vui lòng nhập tên!"); return; }
+            playSnd('snd-click'); 
+            document.getElementById('display-name').innerText = name;
+            showScreen('game-screen');
+            loadQuestion();
+        }
+
+        function showScreen(id) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+        }
+
+        function loadQuestion() {
+            if (currentQ >= questions.length) { endGame(); return; }
+            const q = questions[currentQ];
+            document.getElementById('game-screen').classList.remove('show-pinyin');
+            document.getElementById('dropZone').innerHTML = '';
+            document.getElementById('wordBank').innerHTML = '';
+            document.getElementById('msg').innerText = '';
+            document.getElementById('question-count').innerText = `Câu ${currentQ + 1} / ${questions.length}`;
+            currentIndex = 0; 
+            timeLeft = DEFAULT_TIME; 
+            updateTimerDisplay();
+
+            let shuffled = [...q.correct].sort(() => Math.random() - 0.5);
+            shuffled.forEach((item, index) => {
+                const box = document.createElement('div');
+                box.className = 'word-box';
+                box.dataset.uid = index; 
+                box.innerHTML = `<span class="pinyin">${item.py}</span><span class="chinese-text">${item.hz}</span>`;
+                box.onclick = () => checkWord(item, box);
+                document.getElementById('wordBank').appendChild(box);
+            });
+            startTimer();
+        }
+
+        function startTimer() {
+            clearInterval(timer);
+            timer = setInterval(() => {
+                timeLeft--; 
+                updateTimerDisplay();
+                if (timeLeft <= SHOW_PY_TIME) document.getElementById('game-screen').classList.add('show-pinyin');
+                if (timeLeft <= 0) { clearInterval(timer); nextQuestion(); }
+            }, 1000);
+        }
+
+        function checkWord(item, element) {
+            const q = questions[currentQ];
+            if (item.hz === q.correct[currentIndex].hz) {
+                playSnd('snd-click');
+                element.style.visibility = 'hidden'; 
+                const correctBox = document.createElement('div');
+                correctBox.className = 'word-box correct-style'; 
+                correctBox.innerHTML = `<span class="pinyin">${item.py}</span><span class="chinese-text">${item.hz}</span>`;
+                document.getElementById('dropZone').appendChild(correctBox);
+                currentIndex++;
+                if (currentIndex === q.correct.length) {
+                    clearInterval(timer);
+                    score += 100; 
+                    document.getElementById('score').innerText = score;
+                    playSnd('snd-win');
+                    document.getElementById('msg').innerText = "Tuyệt vời! ✨";
+                    setTimeout(nextQuestion, 2000);
+                }
+            } else {
+                element.style.animation = "shake 0.3s";
+                setTimeout(() => element.style.animation = "", 300);
+            }
+        }
+
+        function updateTimerDisplay() { 
+            document.getElementById('progress').style.width = (timeLeft / DEFAULT_TIME * 100) + "%"; 
+            document.getElementById('timer-text').innerText = timeLeft + "s";
+        }
+
+        function nextQuestion() { currentQ++; loadQuestion(); }
+
+        function endGame() { 
+            showScreen('end-screen'); 
+            document.getElementById('final-score-text').innerText = `Tổng điểm: ${score}`;
+            playSnd('snd-final');
+        }
+    </script>
+</body>
+</html>
